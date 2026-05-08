@@ -1,52 +1,54 @@
+// ─────────────────────────────────────────────
+// pages/broadband.page.js
+// Page object for the Telenor broadband availability flow.
+// Selectors live in locators/broadband.locators.js — edit them there.
+// ─────────────────────────────────────────────
+
+const { BROADBAND_LOCATORS: L } = require('../locators/broadband.locators');
+
+const URL = 'https://www.telenor.se/handla/bredband/';
+
 class BroadbandPage {
-    constructor(page) {
-      this.page = page;
-  
-      this.addressInput = page.locator('input[placeholder*="adress"], input[name*="address"]');
-      this.productCards = page.locator('article, [class*="product"], [class*="card"]');
-      this.cookieAcceptBtn = page.locator('#onetrust-accept-btn-handler');
-    }
-  
-    async navigate() {
-      await this.page.goto('https://www.telenor.se/handla/bredband/');
-    }
-  
-    async acceptCookiesIfVisible() {
-      if (await this.cookieAcceptBtn.isVisible().catch(() => false)) {
-        await this.cookieAcceptBtn.click();
-        await this.page.waitForTimeout(1000);
-      }
-    }
-  
-    async searchAddress(address) {
-      await this.addressInput.waitFor({ state: 'visible', timeout: 15000 });
-      await this.addressInput.fill(address);
-  
-      // Wait for suggestions
-      await this.page.waitForSelector('[role="option"]', { timeout: 10000 });
-  
-      // Use keyboard (stable)
-      await this.page.keyboard.press('ArrowDown');
-      await this.page.keyboard.press('Enter');
-    }
-  
-    async waitForResults() {
-      await this.page.waitForFunction(() => {
-        const products = document.querySelectorAll(
-          'article, [class*="product"], [class*="card"]'
-        );
-        const contentReady =
-          document.querySelector('main') &&
-          document.querySelector('main').innerText.length > 100;
-  
-        return products.length > 0 || contentReady;
-      }, { timeout: 15000 });
-    }
-  
-    async getProductCount() {
-      return await this.productCards.count();
+  constructor(page) {
+    this.page = page;
+
+    this.cookieAcceptBtn  = page.locator(L.cookieAcceptBtn);
+    this.cookieOverlay    = page.locator(L.cookieOverlay);
+    this.addressInput     = page.locator(L.addressInput).first();
+    this.productGrid      = page.locator(L.productGrid).first();
+    this.productCards     = page.locator(L.productCards);
+  }
+
+  async navigate() {
+    await this.page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  }
+
+  async acceptCookiesIfVisible() {
+    try {
+      await this.cookieAcceptBtn.waitFor({ state: 'visible', timeout: 6_000 });
+      await this.cookieAcceptBtn.click();
+      await this.cookieOverlay.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
+    } catch {
     }
   }
-  
-  module.exports = { BroadbandPage };
-  
+
+  async searchAddress(address) {
+    await this.addressInput.waitFor({ state: 'visible', timeout: 15_000 });
+    await this.addressInput.click();
+    await this.addressInput.fill(address);
+    await this.page.waitForTimeout(1_000);
+    await this.addressInput.press('ArrowDown');
+    await this.addressInput.press('Enter');
+  }
+
+  async waitForResults() {
+    await this.page.waitForLoadState('domcontentloaded');
+    await this.productGrid.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+  }
+
+  async getProductCount() {
+    return await this.productCards.count();
+  }
+}
+
+module.exports = { BroadbandPage };
